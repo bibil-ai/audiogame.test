@@ -1,0 +1,510 @@
+import sounddevice as sd
+import scipy.io.wavfile as wav
+import speech_recognition as sr
+import random
+import unicodedata
+
+# ==========================================
+# LANGUAGE DATABASE
+# ==========================================
+
+language_data = {
+    "Spanish": {
+        "name": "Spanish",
+        "locale": "es-ES",
+        "words": {
+            "Apel": "manzana",
+            "Kucing": "gato",
+            "Anjing": "perro",
+            "Air": "agua",
+            "Buku": "libro",
+            "Rumah": "casa",
+            "Merah": "rojo",
+            "Terima kasih": "gracias"
+        }
+    },
+
+    "French": {
+        "name": "French",
+        "locale": "fr-FR",
+        "words": {
+            "Makanan": "nourriture",
+            "Sekolah": "école",
+            "Keluarga": "famille",
+            "Teman": "ami",
+            "Kebahagiaan": "bonheur",
+            "Matahari": "soleil",
+            "Jendela": "fenêtre",
+            "Pakaian": "vêtements"
+        }
+    },
+
+    "Russian": {
+        "name": "Russian",
+        "locale": "ru-RU",
+        "words": {
+            "Perpustakaan": "библиотека",
+            "Perjalanan": "путешествие",
+            "Pengetahuan": "знание",
+            "Kesempatan": "возможность",
+            "Kesehatan": "здоровье",
+            "Keberanian": "смелость",
+            "Kebutuhan": "необходимость",
+            "Kota": "город"
+        }
+    },
+
+    "Swedish": {
+        "name": "Swedish",
+        "locale": "sv-SE",
+        "words": {
+            "Buku": "bok",
+            "Rumah": "hus",
+            "Air": "vatten",
+            "Teman": "vän",
+            "Sekolah": "skola"
+        }
+    },
+
+    "Norwegian": {
+        "name": "Norwegian",
+        "locale": "no-NO",
+        "words": {
+            "Apel": "eple",
+            "Anjing": "hund",
+            "Kucing": "katt",
+            "Matahari": "sol",
+            "Terima kasih": "takk"
+        }
+    }
+}
+
+# ==========================================
+# DIFFICULTY SETTINGS
+# ==========================================
+
+difficulty_settings = {
+    "1": {
+        "name": "EASY",
+        "languages": ["Spanish"],
+        "questions": 5,
+        "lives": 5
+    },
+
+    "2": {
+        "name": "NORMAL / MEDIUM",
+        "languages": ["French"],
+        "questions": 8,
+        "lives": 4
+    },
+
+    "3": {
+        "name": "HARD",
+        "languages": ["Russian"],
+        "questions": 8,
+        "lives": 3
+    },
+
+    "4": {
+        "name": "EXTREME",
+        "languages": ["Swedish", "Norwegian"],
+        "questions": 10,
+        "lives": 2
+    },
+
+    "5": {
+        "name": "IMPOSSIBLE",
+        "languages": [
+            "Spanish", "French", "Russian",
+            "Swedish", "Norwegian"
+        ],
+        "questions": 20,
+        "lives": 1
+    }
+}
+
+# ==========================================
+# MORSE DICTIONARY
+# ==========================================
+
+morse_dictionary = {
+    "A": "._", "B": "_...", "C": "_._.",
+    "D": "_..", "E": ".", "F": ".._.",
+    "G": "__.", "H": "....", "I": "..",
+    "J": ".____", "K": "_._", "L": "._..",
+    "M": "__", "N": "_.", "O": "___",
+    "P": ".__.", "Q": "__._", "R": "._.",
+    "S": "...", "T": "_", "U": ".._",
+    "V": "..._", "W": ".__", "X": "_.._",
+    "Y": "_.__", "Z": "__.."
+}
+
+secret_sentences = [
+    "SAYA SUKA BELAJAR",
+    "JANGAN MENYERAH",
+    "BELAJAR ITU MENYENANGKAN",
+    "SAYA INGIN MENJADI PINTAR"
+]
+
+# ==========================================
+# TEXT NORMALIZATION
+# ==========================================
+
+def normalize(text):
+    text = text.lower().strip()
+    text = unicodedata.normalize("NFD", text)
+
+    text = "".join(
+        char for char in text
+        if unicodedata.category(char) != "Mn"
+    )
+
+    text = "".join(
+        char if char.isalnum() else " "
+        for char in text
+    )
+
+    return " ".join(text.split())
+
+
+# ==========================================
+# MORSE FUNCTIONS
+# ==========================================
+
+def text_to_morse(sentence):
+    result = []
+
+    for char in sentence:
+        if char == " ":
+            result.append("/")
+        else:
+            result.append(morse_dictionary[char])
+
+    return " ".join(result)
+
+
+def show_morse_dictionary():
+    print("\n========== MORSE DICTIONARY ==========")
+
+    for letter, code in morse_dictionary.items():
+        print(f"{letter} = {code}")
+
+    print("SPACE = /")
+    print("======================================")
+
+
+def secret_morse_level():
+    print("\n" + "=" * 45)
+    print("       SECRET MORSE LEVEL")
+    print("=" * 45)
+
+    print("Translate the Morse code into Indonesian.")
+    print("Then speak your answer.")
+
+    sentence = random.choice(secret_sentences)
+    morse_code = text_to_morse(sentence)
+
+    print("\nMORSE MESSAGE:")
+    print(morse_code)
+
+    recognizer = sr.Recognizer()
+
+    input("\nPress ENTER to record your answer...")
+
+    try:
+        sample_rate = 44100
+
+        print("\nRecording...")
+
+        recording = sd.rec(
+            int(5 * sample_rate),
+            samplerate=sample_rate,
+            channels=1,
+            dtype="int16"
+        )
+
+        sd.wait()
+
+        wav.write("output.wav", sample_rate, recording)
+
+        with sr.AudioFile("output.wav") as source:
+            audio = recognizer.record(source)
+
+        spoken = recognizer.recognize_google(
+            audio,
+            language="id-ID"
+        )
+
+        print("\nYou said:", spoken)
+
+        if normalize(spoken) == normalize(sentence):
+            print("\nSECRET LEVEL COMPLETED!")
+        else:
+            print("\nIncorrect answer.")
+            print("Correct sentence:", sentence)
+
+    except sr.UnknownValueError:
+        print("Speech could not be recognized.")
+
+    except sr.RequestError as e:
+        print("Speech recognition error:", e)
+
+    except Exception as e:
+        print("Error:", e)
+
+    # Dictionary diberikan setelah menjawab
+    show_morse_dictionary()
+
+
+# ==========================================
+# GAME INTRODUCTION
+# ==========================================
+
+print("=" * 45)
+print("       LANGUAGE SPEAKING CHALLENGE")
+print("=" * 45)
+
+print("Speak different languages!")
+print("Earn points and survive!")
+print("Get combo bonuses!")
+print("=" * 45)
+
+print("\nSELECT DIFFICULTY:")
+print("1. EASY       Spanish       | 5 Lives")
+print("2. NORMAL     French        | 4 Lives")
+print("3. HARD       Russian       | 3 Lives")
+print("4. EXTREME    Swedish + Norwegian | 2 Lives")
+print("5. IMPOSSIBLE ALL LANGUAGES | 1 Life")
+
+print("\nDeveloper Cheat Code: UNLOCKALL")
+
+choice = input("\nChoose difficulty (1-5): ")
+
+# ==========================================
+# DEVELOPER CHEAT CODE
+# ==========================================
+
+if choice.upper() == "UNLOCKALL":
+
+    print("\n" + "=" * 45)
+    print("       DEVELOPER MODE ACTIVATED")
+    print("=" * 45)
+
+    print("All difficulties completed!")
+    print("Easy: COMPLETED")
+    print("Normal: COMPLETED")
+    print("Hard: COMPLETED")
+    print("Extreme: COMPLETED")
+    print("Impossible: COMPLETED")
+
+    print("\nSECRET MORSE LEVEL UNLOCKED!")
+
+    secret_morse_level()
+
+# ==========================================
+# NORMAL GAME
+# ==========================================
+
+elif choice not in difficulty_settings:
+
+    print("\nInvalid difficulty!")
+
+else:
+
+    settings = difficulty_settings[choice]
+
+    difficulty = settings["name"]
+    question_count = settings["questions"]
+    lives = settings["lives"]
+
+    score = 0
+    streak = 0
+
+    recognizer = sr.Recognizer()
+
+    question_pool = []
+
+    for language in settings["languages"]:
+
+        data = language_data[language]
+
+        for indonesian, translation in data["words"].items():
+
+            question_pool.append((
+                indonesian,
+                translation,
+                data["name"],
+                data["locale"]
+            ))
+
+    selected_questions = random.sample(
+        question_pool,
+        question_count
+    )
+
+    print("\n" + "=" * 45)
+    print("GAME START!")
+    print("=" * 45)
+
+    print("Difficulty:", difficulty)
+    print("Lives:", lives)
+    print("Score:", score)
+
+    game_completed = True
+
+    # ======================================
+    # MAIN GAME LOOP
+    # ======================================
+
+    for round_number, question in enumerate(
+        selected_questions, start=1
+    ):
+
+        indonesian, answer, lang_name, locale = question
+
+        print("\n" + "-" * 45)
+        print(f"QUESTION {round_number}/{question_count}")
+        print("-" * 45)
+
+        print("Target language:", lang_name)
+        print("Indonesian word:", indonesian)
+
+        print("\nSay the translation!")
+        print("Press ENTER to record.")
+        print("Type Q to quit.")
+
+        command = input(">> ")
+
+        if command.lower() == "q":
+            print("\nYou left the game.")
+            game_completed = False
+            break
+
+        duration = 5
+        sample_rate = 44100
+
+        try:
+
+            print("\nRecording... SPEAK NOW!")
+
+            recording = sd.rec(
+                int(duration * sample_rate),
+                samplerate=sample_rate,
+                channels=1,
+                dtype="int16"
+            )
+
+            sd.wait()
+
+            wav.write(
+                "output.wav",
+                sample_rate,
+                recording
+            )
+
+            print("Recording completed!")
+            print("Recognizing speech...")
+
+            with sr.AudioFile("output.wav") as source:
+                audio = recognizer.record(source)
+
+            spoken_text = recognizer.recognize_google(
+                audio,
+                language=locale
+            )
+
+            print("\nYou said:", spoken_text)
+
+            if normalize(spoken_text) == normalize(answer):
+
+                print("\nCORRECT!")
+
+                score += 10
+                streak += 1
+
+                print("+10 POINTS!")
+
+                if streak % 3 == 0:
+                    score += 5
+                    print("COMBO BONUS! +5 POINTS!")
+
+            else:
+
+                print("\nWRONG ANSWER!")
+                print("Correct answer:", answer)
+
+                lives -= 1
+                streak = 0
+
+                print("-1 LIFE")
+
+            print("\n" + "=" * 30)
+            print("SCORE:", score)
+            print("LIVES:", lives)
+            print("STREAK:", streak)
+            print("=" * 30)
+
+            if lives <= 0:
+
+                print("\nGAME OVER!")
+                game_completed = False
+                break
+
+        except sr.UnknownValueError:
+
+            print("\nSpeech could not be recognized.")
+
+            lives -= 1
+            streak = 0
+
+            print("-1 LIFE")
+            print("Remaining lives:", lives)
+
+            if lives <= 0:
+                print("\nGAME OVER!")
+                game_completed = False
+                break
+
+        except sr.RequestError as e:
+
+            print("\nSpeech Recognition Error:", e)
+            print("Check your internet connection.")
+
+            game_completed = False
+            break
+
+        except Exception as e:
+
+            print("\nERROR:", e)
+            game_completed = False
+            break
+
+    # ==========================================
+    # FINAL RESULTS
+    # ==========================================
+
+    print("\n" + "=" * 45)
+    print("             GAME RESULTS")
+    print("=" * 45)
+
+    print("Difficulty:", difficulty)
+    print("Final Score:", score)
+    print("Remaining Lives:", lives)
+
+    if game_completed and lives > 0:
+
+        print("\nDIFFICULTY COMPLETED!")
+
+        print("You successfully completed this level.")
+
+    elif lives <= 0:
+
+        print("\nGAME OVER!")
+
+    else:
+
+        print("\nGAME FINISHED!")
+
+    print("\nThanks for playing!")
+    print("=" * 45)
+!
